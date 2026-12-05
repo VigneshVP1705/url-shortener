@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { getUrlAnalytics, getUrlClickHistory } from "../services/analytics.service.js";
+import { getUrlAnalytics, getUrlClickHistory, getDailyUrlAnalytics } from "../services/analytics.service.js";
 import { pool } from "../config/database.js";
 
 
@@ -113,6 +113,66 @@ export const getUrlClickHistoryController = async (
     });
   } catch (error) {
     console.error("Click history controller error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+};
+
+
+export const getDailyUrlAnalyticsController = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const shortCode = req.params.shortCode;
+    const userId = req.userId;
+
+    if (typeof shortCode !== "string") {
+      return res.status(400).json({
+        message: "Invalid short code",
+      });
+    }
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const days = req.query.days === undefined
+      ? 7
+      : Number(req.query.days);
+
+    if (
+      !Number.isInteger(days) ||
+      days < 1 ||
+      days > 90
+    ) {
+      return res.status(400).json({
+        message: "Days must be an integer between 1 and 90",
+      });
+    }
+
+    const analytics = await getDailyUrlAnalytics(
+      shortCode,
+      userId,
+      days
+    );
+
+    if (!analytics) {
+      return res.status(404).json({
+        message: "URL not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Daily analytics retrieved successfully",
+      data: analytics,
+    });
+  } catch (error) {
+    console.error("Daily analytics controller error:", error);
 
     return res.status(500).json({
       message: "Internal server error",

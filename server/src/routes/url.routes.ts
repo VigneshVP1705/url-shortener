@@ -7,7 +7,7 @@ import {
   getUrlByShortCodeController,
   deactivateUrlController,
 } from "../controllers/url.controller.js";
-import { getUrlAnalyticsController, getUrlClickHistoryController } from "../controllers/analytics.controller.js";
+import { getUrlAnalyticsController, getUrlClickHistoryController, getDailyUrlAnalyticsController } from "../controllers/analytics.controller.js";
 import {authMiddleware} from "../middlewares/auth.middleware.js";
 
 const router = Router();
@@ -28,6 +28,12 @@ router.get(
   "/:shortCode/analytics/history",
   authMiddleware,
   getUrlClickHistoryController
+);
+
+router.get(
+  "/:shortCode/analytics/daily",
+  authMiddleware,
+  getDailyUrlAnalyticsController
 );
 // Get URL by short code
 router.get("/:shortCode", authMiddleware, getUrlByShortCodeController);

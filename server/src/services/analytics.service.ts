@@ -85,3 +85,61 @@ export const getUrlClickHistory = async (
     })),
   };
 };
+
+
+export interface DailyClickAnalytics {
+  date: string;
+  totalClicks: number;
+}
+
+export interface DailyAnalytics {
+  shortCode: string;
+  days: number;
+  clicks: DailyClickAnalytics[];
+}
+
+export const getDailyUrlAnalytics = async (
+  shortCode: string,
+  userId: string,
+  days: number
+): Promise<DailyAnalytics | null> => {
+  const result = await pool.query(
+    `SELECT
+       urls.short_code,
+       daily.date::text AS date,
+       daily.total_clicks
+     FROM urls
+     CROSS JOIN LATERAL (
+       SELECT
+         dates.date,
+         COUNT(url_clicks.id)::int AS total_clicks
+       FROM generate_series(
+         CURRENT_DATE - ($3::int - 1),
+         CURRENT_DATE,
+         INTERVAL '1 day'
+       ) AS dates(date)
+       LEFT JOIN url_clicks
+         ON url_clicks.url_id = urls.id
+         AND url_clicks.clicked_at >= dates.date
+         AND url_clicks.clicked_at < dates.date + INTERVAL '1 day'
+       GROUP BY dates.date
+     ) AS daily
+     WHERE urls.short_code = $1
+       AND urls.user_id = $2
+     ORDER BY daily.date ASC`,
+    [shortCode, userId, days]
+  );
+
+  if (result.rows.length === 0) {
+    return null;
+  }
+
+  return {
+    shortCode: result.rows[0].short_code,
+    days,
+    clicks: result.rows.map((row) => ({
+      date: row.date,
+      totalClicks: row.total_clicks,
+    })),
+  };
+};

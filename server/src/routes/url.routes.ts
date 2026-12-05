@@ -7,18 +7,19 @@ import {
   getUrlByShortCodeController,
   deactivateUrlController,
 } from "../controllers/url.controller.js";
+import {authMiddleware} from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
 // Create a shortened URL
-router.post("/", createUrlController);
+router.post("/", authMiddleware, createUrlController);
 
 // Get all URLs
-router.get("/", getAllUrlsController);
+router.get("/", authMiddleware, getAllUrlsController);
 
 // Get URL by short code
-router.get("/:shortCode", getUrlByShortCodeController);
+router.get("/:shortCode", authMiddleware, getUrlByShortCodeController);
 
-router.patch("/:shortCode/deactivate", deactivateUrlController);
+router.patch("/:shortCode/deactivate", authMiddleware,   deactivateUrlController);
 
 export default router;

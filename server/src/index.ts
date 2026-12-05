@@ -4,14 +4,15 @@ import dotenv from "dotenv";
 import {pool} from "./config/database.js";
 import urlRoutes from "./routes/url.routes.js";
 import {redirectUrlController} from "./controllers/url.controller.js";
+import authRoutes from "./routes/auth.routes.js";
+import helmet from "helmet";
 
 dotenv.config();
 
 const app = express();
+app.use(helmet());
 
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+app.use(cors());
 
 app.use(express.json());
 
@@ -20,7 +21,7 @@ const PORT = process.env.PORT || 5000;
 
 app.use("/api/urls", urlRoutes);
 app.get("/:shortCode", redirectUrlController);
-
+app.use("/api/auth", authRoutes);
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

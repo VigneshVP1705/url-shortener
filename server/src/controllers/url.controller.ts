@@ -17,6 +17,7 @@ export const createUrlController = async (
   res: Response
 ) => {
   try {
+
     const { originalUrl, expiresAt } = req.body;
 
     if (!originalUrl) {
@@ -59,8 +60,20 @@ if (expiresAt !== undefined && expiresAt !== null) {
   expirationDate = parsedDate;
 }
 
-    const url = await createUrl(originalUrl, expirationDate );
+const userId = req.userId;
 
+if (!userId) {
+  res.status(401).json({
+    message: "Unauthorized",
+  });
+  return;
+}
+
+const url = await createUrl(
+  originalUrl,
+  userId,
+  expirationDate
+);
     return res.status(201).json({
       message: "URL created successfully",
       data: url,
@@ -80,6 +93,16 @@ export const getAllUrlsController = async (
   res: Response
 ) => {
   try {
+
+    const userId = req.userId;
+
+if (!userId) {
+  res.status(401).json({
+    message: "Unauthorized",
+  });
+  return;
+}
+
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 10);
 
@@ -96,11 +119,10 @@ export const getAllUrlsController = async (
     }
 
     const offset = (page - 1) * limit;
-
-    const [urls, total] = await Promise.all([
-      getAllUrls(limit, offset),
-      getTotalUrlsCount(),
-    ]);
+const [urls, total] = await Promise.all([
+  getAllUrls(userId, limit, offset),
+  getTotalUrlsCount(userId)
+]);
 
     const totalPages = Math.ceil(total / limit);
 
@@ -127,6 +149,14 @@ export const getUrlByShortCodeController = async (
   res: Response
 ) => {
   try {
+    const userId = req.userId;
+
+if (!userId) {
+  res.status(401).json({
+    message: "Unauthorized",
+  });
+  return;
+}
     const shortCode = req.params.shortCode;
 
 if (typeof shortCode !== "string") {
@@ -135,7 +165,10 @@ if (typeof shortCode !== "string") {
   });
 }
 
-const url = await getUrlByShortCode(shortCode);
+const url = await getUrlByShortCode(
+  shortCode,
+  userId
+);
     if (!url) {
       return res.status(404).json({
         message: "URL not found",
@@ -168,7 +201,7 @@ export const redirectUrlController = async (
       });
     }
 
-    const url = await getUrlByShortCode(shortCode);
+    const url = await getUrlByShortCode(shortCode, req.userId ?? "");
 
     if (!url) {
       return res.status(404).json({
@@ -192,6 +225,14 @@ export const deactivateUrlController = async (
   res: Response
 ) => {
   try {
+    const userId = req.userId;
+
+if (!userId) {
+  res.status(401).json({
+    message: "Unauthorized",
+  });
+  return;
+}
     const shortCode = req.params.shortCode;
 
     if (typeof shortCode !== "string") {
@@ -200,7 +241,7 @@ export const deactivateUrlController = async (
       });
     }
 
-    const url = await deactivateUrl(shortCode);
+    const url = await deactivateUrl(shortCode, userId);
 
     if (!url) {
       return res.status(404).json({

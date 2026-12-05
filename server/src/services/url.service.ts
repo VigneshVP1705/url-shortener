@@ -19,71 +19,103 @@ const generateShortCode = (): string => {
 // Create a shortened URL
 export const createUrl = async (
   originalUrl: string,
+  userId: string,
   expiresAt?: Date
 ): Promise<Url> => {
-  const shortCode = generateShortCode();
+  const MAX_RETRIES = 5;
 
-  const result = await pool.query(
-    `INSERT INTO urls (original_url, short_code, expires_at)
-     VALUES ($1, $2, $3)
-     RETURNING *`,
-    [originalUrl, shortCode, expiresAt ?? null]
-  );
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    const shortCode = generateShortCode();
 
-  return result.rows[0];
+    try {
+      const result = await pool.query(
+        `INSERT INTO urls
+         (original_url, short_code, expires_at, user_id)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [originalUrl, shortCode, expiresAt ?? null, userId]
+      );
+
+      return result.rows[0];
+    } catch (error) {
+      const isDuplicateCode =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "23505";
+
+      if (!isDuplicateCode) {
+        throw error;
+      }
+
+      if (attempt === MAX_RETRIES) {
+        throw new Error("UNABLE_TO_GENERATE_UNIQUE_SHORT_CODE");
+      }
+    }
+  }
+
+  throw new Error("UNABLE_TO_GENERATE_UNIQUE_SHORT_CODE");
 };
 
 // Retrieve all URLs
 export const getAllUrls = async (
+    userId: string,
   limit: number,
   offset: number
 ): Promise<Url[]> => {
-  const result = await pool.query(
-    `SELECT *
-     FROM urls
-     ORDER BY created_at DESC
-     LIMIT $1
-     OFFSET $2`,
-    [limit, offset]
-  );
+const result = await pool.query(
+  `SELECT *
+   FROM urls
+   WHERE user_id = $1
+   ORDER BY created_at DESC
+   LIMIT $2 OFFSET $3`,
+  [userId, limit, offset]
+);
 
   return result.rows;
 };
 
 // Find a URL using its short code
 export const getUrlByShortCode = async (
-  shortCode: string
+  shortCode: string,
+  userId: string
 ): Promise<Url | null> => {
   const result = await pool.query(
     `SELECT * FROM urls
  WHERE short_code = $1
+ AND user_id = $2
  AND is_active = TRUE
  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
-    [shortCode]
+    [shortCode, userId]
   );
 
   return result.rows[0] ?? null;
 };
 
 export const deactivateUrl = async (
-  shortCode: string
+  shortCode: string,
+  userId: string
 ): Promise<Url | null> => {
   const result = await pool.query(
     `UPDATE urls
      SET is_active = FALSE
      WHERE short_code = $1
+     AND user_id = $2
      AND is_active = TRUE
      RETURNING *`,
-    [shortCode]
+    [shortCode, userId]
   );
 
   return result.rows[0] ?? null;
 };
 
 
-export const getTotalUrlsCount = async (): Promise<number> => {
+export const getTotalUrlsCount = async (
+  userId: string
+): Promise<number> => {
   const result = await pool.query(
-    "SELECT COUNT(*) FROM urls"
+    `SELECT COUNT(*) FROM urls WHERE user_id = $1`,
+    [userId]
   );
 
   return Number(result.rows[0].count);

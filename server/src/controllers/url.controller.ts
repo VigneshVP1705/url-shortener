@@ -10,7 +10,7 @@ import {
 } from "../services/url.service.js";
 
 import { isValidUrl } from "../utils/url.validator.js";
-
+import { getPublicUrlByShortCode } from "../services/url.service.js";
 // Create a shortened URL
 export const createUrlController = async (
   req: Request,
@@ -201,7 +201,7 @@ export const redirectUrlController = async (
       });
     }
 
-    const url = await getUrlByShortCode(shortCode, req.userId ?? "");
+    const url = await getPublicUrlByShortCode(shortCode);
 
     if (!url) {
       return res.status(404).json({

@@ -92,6 +92,20 @@ export const getUrlByShortCode = async (
   return result.rows[0] ?? null;
 };
 
+export const getPublicUrlByShortCode = async (
+  shortCode: string
+): Promise<Url | null> => {
+  const result = await pool.query(
+    `SELECT * FROM urls
+     WHERE short_code = $1
+     AND is_active = TRUE
+     AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
+    [shortCode]
+  );
+
+  return result.rows[0] ?? null;
+};
+
 export const deactivateUrl = async (
   shortCode: string,
   userId: string

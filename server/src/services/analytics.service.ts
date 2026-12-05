@@ -1,0 +1,87 @@
+import { pool } from "../config/database.js";
+import { UrlClickHistory } from "../controllers/analytics.controller.js";
+
+export interface UrlAnalytics {
+  shortCode: string;
+  totalClicks: number;
+  lastClickedAt: Date | null;
+}
+
+export const getUrlAnalytics = async (
+  shortCode: string,
+  userId: string
+): Promise<UrlAnalytics | null> => {
+  const result = await pool.query(
+    `SELECT
+       urls.short_code,
+       COUNT(url_clicks.id)::int AS total_clicks,
+       MAX(url_clicks.clicked_at) AS last_clicked_at
+     FROM urls
+     LEFT JOIN url_clicks
+       ON urls.id = url_clicks.url_id
+     WHERE urls.short_code = $1
+       AND urls.user_id = $2
+     GROUP BY urls.id, urls.short_code`,
+    [shortCode, userId]
+  );
+
+  if (result.rows.length === 0) {
+    return null;
+  }
+
+  const row = result.rows[0];
+
+  return {
+    shortCode: row.short_code,
+    totalClicks: row.total_clicks,
+    lastClickedAt: row.last_clicked_at,
+  };
+};
+
+export const getUrlClickHistory = async (
+  shortCode: string,
+  userId: string,
+  limit: number,
+  offset: number
+): Promise<UrlClickHistory | null> => {
+  // First, verify URL ownership.
+  const urlResult = await pool.query(
+    `SELECT id
+     FROM urls
+     WHERE short_code = $1
+       AND user_id = $2`,
+    [shortCode, userId]
+  );
+
+  if (urlResult.rows.length === 0) {
+    return null;
+  }
+
+  const urlId = urlResult.rows[0].id;
+
+  // Fetch total clicks and paginated click history.
+  const [countResult, historyResult] = await Promise.all([
+    pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM url_clicks
+       WHERE url_id = $1`,
+      [urlId]
+    ),
+
+    pool.query(
+      `SELECT clicked_at
+       FROM url_clicks
+       WHERE url_id = $1
+       ORDER BY clicked_at DESC
+       LIMIT $2 OFFSET $3`,
+      [urlId, limit, offset]
+    ),
+  ]);
+
+  return {
+    total: countResult.rows[0].total,
+    clicks: historyResult.rows.map((row) => ({
+      clickedAt: row.clicked_at,
+    })),
+  };
+};

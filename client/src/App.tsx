@@ -1,20 +1,12 @@
-import { useEffect, useState } from "react";
+
+import { BrowserRouter } from "react-router-dom";
+import AppRoutes from "./routes/AppRoutes";
 
 function App() {
-  const [message, setMessage] = useState("Connecting...");
-
-  useEffect(() => {
-    fetch("http://localhost:5000/api/health")
-      .then((response) => response.json())
-      .then((data) => setMessage(data.message))
-      .catch(() => setMessage("Backend connection failed"));
-  }, []);
-
   return (
-    <div>
-      <h1>URL Shortener</h1>
-      <p>Backend status: {message}</p>
-    </div>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
 

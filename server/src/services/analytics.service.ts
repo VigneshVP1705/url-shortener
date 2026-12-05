@@ -106,7 +106,7 @@ export const getDailyUrlAnalytics = async (
   const result = await pool.query(
     `SELECT
        urls.short_code,
-       daily.date::text AS date,
+       daily.date::date::text AS date,
        daily.total_clicks
      FROM urls
      CROSS JOIN LATERAL (

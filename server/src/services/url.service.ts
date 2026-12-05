@@ -106,6 +106,16 @@ export const getPublicUrlByShortCode = async (
   return result.rows[0] ?? null;
 };
 
+export const recordUrlClick = async (
+  urlId: string
+): Promise<void> => {
+  await pool.query(
+    `INSERT INTO url_clicks (url_id)
+     VALUES ($1)`,
+    [urlId]
+  );
+};
+
 export const deactivateUrl = async (
   shortCode: string,
   userId: string

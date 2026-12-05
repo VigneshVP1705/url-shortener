@@ -6,11 +6,12 @@ import {
   getAllUrls,
   getUrlByShortCode,
   deactivateUrl,
-  getTotalUrlsCount
+  getTotalUrlsCount,
+  getPublicUrlByShortCode,
+  recordUrlClick
 } from "../services/url.service.js";
 
 import { isValidUrl } from "../utils/url.validator.js";
-import { getPublicUrlByShortCode } from "../services/url.service.js";
 // Create a shortened URL
 export const createUrlController = async (
   req: Request,
@@ -208,7 +209,7 @@ export const redirectUrlController = async (
         message: "Short URL not found",
       });
     }
-
+await recordUrlClick(url.id);
     return res.redirect(302, url.original_url);
   } catch (error) {
     console.error("Redirect error:", error);

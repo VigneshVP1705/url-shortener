@@ -1,10 +1,31 @@
 import { pool } from "../config/database.js";
-import { UrlClickHistory } from "../controllers/analytics.controller.js";
+
+export interface UrlClickHistory {
+  total: number;
+  clicks: {
+    clickedAt: Date;
+  }[];
+}
 
 export interface UrlAnalytics {
   shortCode: string;
   totalClicks: number;
   lastClickedAt: Date | null;
+}
+
+export interface TopUrl {
+  shortCode: string;
+  originalUrl: string;
+  totalClicks: number;
+}
+
+export interface OverviewAnalytics {
+  totalUrls: number;
+  activeUrls: number;
+  expiredUrls: number;
+  totalClicks: number;
+  dailyClicks: DailyClickAnalytics[];
+  topUrls: TopUrl[];
 }
 
 export const getUrlAnalytics = async (
@@ -139,6 +160,93 @@ export const getDailyUrlAnalytics = async (
     days,
     clicks: result.rows.map((row) => ({
       date: row.date,
+      totalClicks: row.total_clicks,
+    })),
+  };
+};
+
+
+
+export const getOverviewAnalytics = async (
+  userId: string
+): Promise<OverviewAnalytics> => {
+  const [
+    summaryResult,
+    dailyResult,
+    topUrlsResult,
+  ] = await Promise.all([
+    // 1. Overall URL statistics
+    pool.query(
+      `SELECT
+         COUNT(*)::int AS total_urls,
+         COUNT(*) FILTER (
+           WHERE is_active = TRUE
+           AND (expires_at IS NULL OR expires_at > NOW())
+         )::int AS active_urls,
+         COUNT(*) FILTER (
+           WHERE expires_at IS NOT NULL
+           AND expires_at <= NOW()
+         )::int AS expired_urls
+       FROM urls
+       WHERE user_id = $1`,
+      [userId]
+    ),
+
+    // 2. Daily clicks for the last 7 days
+    pool.query(
+      `SELECT
+         dates.date::date::text AS date,
+         COUNT(url_clicks.id)::int AS total_clicks
+       FROM generate_series(
+         CURRENT_DATE - INTERVAL '6 days',
+         CURRENT_DATE,
+         INTERVAL '1 day'
+       ) AS dates(date)
+       LEFT JOIN urls
+         ON urls.user_id = $1
+       LEFT JOIN url_clicks
+         ON url_clicks.url_id = urls.id
+         AND url_clicks.clicked_at >= dates.date
+         AND url_clicks.clicked_at < dates.date + INTERVAL '1 day'
+       GROUP BY dates.date
+       ORDER BY dates.date ASC`,
+      [userId]
+    ),
+
+    // 3. Top 5 URLs by click count
+    pool.query(
+      `SELECT
+         urls.short_code,
+         urls.original_url,
+         COUNT(url_clicks.id)::int AS total_clicks
+       FROM urls
+       LEFT JOIN url_clicks
+         ON url_clicks.url_id = urls.id
+       WHERE urls.user_id = $1
+       GROUP BY urls.id, urls.short_code, urls.original_url
+       ORDER BY total_clicks DESC, urls.created_at DESC
+       LIMIT 5`,
+      [userId]
+    ),
+  ]);
+
+  const summary = summaryResult.rows[0];
+
+  return {
+    totalUrls: summary.total_urls,
+    activeUrls: summary.active_urls,
+    expiredUrls: summary.expired_urls,
+    totalClicks: topUrlsResult.rows.reduce(
+      (total, url) => total + url.total_clicks,
+      0
+    ) + 0,
+    dailyClicks: dailyResult.rows.map((row) => ({
+      date: row.date,
+      totalClicks: row.total_clicks,
+    })),
+    topUrls: topUrlsResult.rows.map((row) => ({
+      shortCode: row.short_code,
+      originalUrl: row.original_url,
       totalClicks: row.total_clicks,
     })),
   };

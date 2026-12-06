@@ -1,20 +1,25 @@
 import type { Request, Response } from "express";
-import { getUrlAnalytics, getUrlClickHistory, getDailyUrlAnalytics } from "../services/analytics.service.js";
+import {
+  getUrlAnalytics,
+  getUrlClickHistory,
+  getDailyUrlAnalytics,
+  type UrlClickHistory,
+  getOverviewAnalytics,
+} from "../services/analytics.service.js";
 import { pool } from "../config/database.js";
-
 
 export const getUrlAnalyticsController = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const shortCode = req.params.shortCode;
 
-if (typeof shortCode !== "string") {
-  return res.status(400).json({
-    message: "Invalid short code",
-  });
-}
+    if (typeof shortCode !== "string") {
+      return res.status(400).json({
+        message: "Invalid short code",
+      });
+    }
     const userId = req.userId;
 
     if (!userId) {
@@ -44,16 +49,10 @@ if (typeof shortCode !== "string") {
   }
 };
 
-export interface UrlClickHistory {
-  total: number;
-  clicks: {
-    clickedAt: Date;
-  }[];
-}
 
 export const getUrlClickHistoryController = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const shortCode = req.params.shortCode;
@@ -88,12 +87,7 @@ export const getUrlClickHistoryController = async (
 
     const offset = (page - 1) * limit;
 
-    const history = await getUrlClickHistory(
-      shortCode,
-      userId,
-      limit,
-      offset
-    );
+    const history = await getUrlClickHistory(shortCode, userId, limit, offset);
 
     if (!history) {
       return res.status(404).json({
@@ -120,10 +114,9 @@ export const getUrlClickHistoryController = async (
   }
 };
 
-
 export const getDailyUrlAnalyticsController = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const shortCode = req.params.shortCode;
@@ -141,25 +134,15 @@ export const getDailyUrlAnalyticsController = async (
       });
     }
 
-    const days = req.query.days === undefined
-      ? 7
-      : Number(req.query.days);
+    const days = req.query.days === undefined ? 7 : Number(req.query.days);
 
-    if (
-      !Number.isInteger(days) ||
-      days < 1 ||
-      days > 90
-    ) {
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
       return res.status(400).json({
         message: "Days must be an integer between 1 and 90",
       });
     }
 
-    const analytics = await getDailyUrlAnalytics(
-      shortCode,
-      userId,
-      days
-    );
+    const analytics = await getDailyUrlAnalytics(shortCode, userId, days);
 
     if (!analytics) {
       return res.status(404).json({
@@ -173,6 +156,35 @@ export const getDailyUrlAnalyticsController = async (
     });
   } catch (error) {
     console.error("Daily analytics controller error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+};
+
+
+export const getOverviewAnalyticsController = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const analytics = await getOverviewAnalytics(userId);
+
+    return res.status(200).json({
+      message: "Overview analytics retrieved successfully",
+      data: analytics,
+    });
+  } catch (error) {
+    console.error("Overview analytics controller error:", error);
 
     return res.status(500).json({
       message: "Internal server error",
